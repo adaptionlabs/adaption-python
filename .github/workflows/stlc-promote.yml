@@ -1,0 +1,141 @@
+name: Promote SDKs
+
+# Promote staging to production by fast-forwarding production main up to staging,
+# preserving SHAs so the trunks stay identical and linear (nothing to heal on the
+# next stlc build). Manual dispatch by design: a maintainer promotes the accumulated
+# batch to cut a release; release-please then opens its version PR on production.
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  promote:
+    # Runner comes from the STLC_RUNNER repo/org variable when set; defaults to GitHub-hosted.
+    runs-on: ${{ vars.STLC_RUNNER || 'ubuntu-latest' }}
+    # Production is public and this file is promoted into it, so the staging repo
+    # is picked by a repo variable rather than by name.
+    if: vars.SDK_REPO_ROLE == 'staging'
+    # Optional gate: add required reviewers to this environment to approve each
+    # promote. With none it only scopes secrets and adds no gate. Remove if unused.
+    environment: production
+    env:
+      PRODUCTION_REPO: adaptionlabs/adaption-python
+      GH_TOKEN: ${{ secrets.PUBLIC_REPO_TOKEN }}
+    steps:
+      - name: Check out staging
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Fetch production main
+        run: |
+          git remote add production \
+            "https://x-access-token:${GH_TOKEN}@github.com/${PRODUCTION_REPO}.git"
+          git fetch production main
+
+      - name: Check whether production already has staging's commits
+        id: diff
+        run: |
+          # Nothing to promote when production already contains every staging commit.
+          # Compare COMMITS, not trees: a metadata-only commit carries its parent's
+          # tree, so a tree compare reports "synced" and drops it. An empty commit
+          # holding a `Release-As:` footer is exactly that case, and it is the
+          # documented way to choose the published version.
+          # After a release production also holds release-please commits staging
+          # lacks; ancestry still reports synced, so that case stays covered.
+          if git merge-base --is-ancestor origin/main production/main; then
+            echo "Production already contains staging's commits. Nothing to promote."
+            echo "synced=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "synced=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Refuse internal references
+        if: steps.diff.outputs.synced == 'false'
+        env:
+          # Extended regex, matched case-insensitively. Kept in a repo variable
+          # because the list itself names private repos.
+          DENYLIST: ${{ vars.PUBLISH_DENYLIST }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DENYLIST:-}" ]; then
+            echo "::error title=Promote blocked::the PUBLISH_DENYLIST repo variable is not set, so nothing checks what this promote would publish."
+            exit 1
+          fi
+
+          # The check must fail closed. grep and git grep exit 1 for "no match" and
+          # above 1 on an error such as a regex they can't parse, so any status
+          # above 1 blocks the promote instead of reading as "no match".
+          rc=0; grep -qiE -- "$DENYLIST" <<<"" || rc=$?
+          if [ "$rc" -gt 1 ]; then
+            echo "::error title=Promote blocked::PUBLISH_DENYLIST is not a valid extended regex."
+            exit 1
+          fi
+
+          # Everything promoted becomes public as is: commit messages, authors and
+          # the tree. Report where a match is, never the matched text.
+          commits=$(git rev-list production/main..origin/main)
+          bad_commits=""
+          for c in $commits; do
+            meta=$(git log -1 --format='%an %ae%n%cn %ce%n%B' "$c")
+            rc=0; grep -qiE -- "$DENYLIST" <<<"$meta" || rc=$?
+            case "$rc" in
+              0) bad_commits="$bad_commits $c" ;;
+              1) ;;
+              *) echo "::error title=Promote blocked::grep failed (exit $rc) on commit $c."; exit 1 ;;
+            esac
+          done
+
+          rc=0; matches=$(git grep -lIiE -e "$DENYLIST" origin/main --) || rc=$?
+          case "$rc" in
+            0) bad_files=$(sed 's/^origin\/main://' <<<"$matches") ;;
+            1) bad_files="" ;;
+            *) echo "::error title=Promote blocked::git grep failed (exit $rc) on the staging tree."; exit 1 ;;
+          esac
+
+          if [ -n "$bad_commits" ] || [ -n "$bad_files" ]; then
+            [ -n "$bad_commits" ] && echo "::error title=Promote blocked::commit message or author matches PUBLISH_DENYLIST:$bad_commits"
+            [ -n "$bad_files" ] && echo "::error title=Promote blocked::files match PUBLISH_DENYLIST: $(echo $bad_files)"
+            exit 1
+          fi
+          echo "No internal references in the commits or files to promote."
+
+      - name: Promote staging to production (fast-forward)
+        if: steps.diff.outputs.synced == 'false'
+        run: |
+          # Refuse unless production is an ancestor of staging: otherwise the trunks
+          # have forked (production advanced without a back-sync) and FF is unsafe.
+          if ! git merge-base --is-ancestor production/main origin/main; then
+            echo "::error title=Promote blocked::production/main is not an ancestor of staging main. Back-sync production into staging first."
+            exit 1
+          fi
+          # Production is public and was started without the private history. A
+          # merge that pulls an older lineage into staging still passes the ancestry
+          # check above, so refuse any root commit production doesn't already have.
+          new_roots=$(comm -23 \
+            <(git rev-list --max-parents=0 origin/main | sort) \
+            <(git rev-list --max-parents=0 production/main | sort))
+          if [ -n "$new_roots" ]; then
+            echo "::error title=Promote blocked::staging main has root commits production lacks (${new_roots//$'\n'/ }). This would publish unrelated history; remove it from staging first."
+            exit 1
+          fi
+          git push production origin/main:refs/heads/main
+          echo "Fast-forwarded production/main to staging/main."
+
+      - name: Alert on failure
+        if: failure()
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.STLC_ALERT_WEBHOOK_URL }}
+        run: |
+          run_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          msg="stlc promote failed in ${{ github.repository }}. A stalled promote or back-sync lets custom-code tracking drift, which later builds refuse on — investigate before the next build. Run: $run_url"
+          echo "::error title=stlc workflow failed::$msg"
+          { echo "### ⚠️ stlc workflow failed"; echo ""; echo "$msg"; } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "${ALERT_WEBHOOK_URL:-}" ]; then
+            curl -sS -X POST -H 'Content-Type: application/json' \
+              -d "$(jq -n --arg text "$msg" '{text:$text}')" "$ALERT_WEBHOOK_URL" \
+              || echo "::warning::Alert webhook POST failed"
+          fi

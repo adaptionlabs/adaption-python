@@ -1,0 +1,985 @@
+# File generated from our OpenAPI spec by Stainless. See CONTRIBUTING.md for details.
+
+from __future__ import annotations
+
+from typing_extensions import Literal
+
+import httpx
+
+from ..types import autoscientist_list_params, autoscientist_create_params, autoscientist_recommend_hyperparams_params
+from .._types import Body, Omit, Query, Headers, NotGiven, omit, not_given
+from .._utils import path_template, maybe_transform, async_maybe_transform
+from .._compat import cached_property
+from .._resource import SyncAPIResource, AsyncAPIResource
+from .._response import (
+    BinaryAPIResponse,
+    AsyncBinaryAPIResponse,
+    StreamedBinaryAPIResponse,
+    AsyncStreamedBinaryAPIResponse,
+    to_raw_response_wrapper,
+    to_streamed_response_wrapper,
+    async_to_raw_response_wrapper,
+    to_custom_raw_response_wrapper,
+    async_to_streamed_response_wrapper,
+    to_custom_streamed_response_wrapper,
+    async_to_custom_raw_response_wrapper,
+    async_to_custom_streamed_response_wrapper,
+)
+from ..pagination import SyncCursorRuns, AsyncCursorRuns
+from ..lib.polling import (
+    TRAINING_TIMEOUT,
+    TRAINING_MAX_INTERVAL,
+    TRAINING_INITIAL_INTERVAL,
+    TRAINING_TERMINAL_STATUSES,
+    TrainingTimeout,
+    poll_until_terminal,
+    async_poll_until_terminal,
+)
+from .._base_client import AsyncPaginator, make_request_options
+from ..types.autoscientist_run import AutoscientistRun
+from ..types.autoscientist_list_models_response import AutoscientistListModelsResponse
+from ..types.autoscientist_recommend_hyperparams_response import AutoscientistRecommendHyperparamsResponse
+
+__all__ = ["AutoscientistResource", "AsyncAutoscientistResource"]
+
+
+class AutoscientistResource(SyncAPIResource):
+    @cached_property
+    def with_raw_response(self) -> AutoscientistResourceWithRawResponse:
+        """
+        This property can be used as a prefix for any HTTP method call to return
+        the raw response object instead of the parsed content.
+
+        For more information, see https://www.github.com/adaptionlabs/adaption-python#accessing-raw-response-data-eg-headers
+        """
+        return AutoscientistResourceWithRawResponse(self)
+
+    @cached_property
+    def with_streaming_response(self) -> AutoscientistResourceWithStreamingResponse:
+        """
+        An alternative to `.with_raw_response` that doesn't eagerly read the response body.
+
+        For more information, see https://www.github.com/adaptionlabs/adaption-python#with_streaming_response
+        """
+        return AutoscientistResourceWithStreamingResponse(self)
+
+    def create(
+        self,
+        *,
+        dataset_id: str,
+        model: str | Omit = omit,
+        training_method: Literal["instruction", "alignment"] | Omit = omit,
+        data_format: Literal["chat", "instruction"] | Omit = omit,
+        column_mapping: autoscientist_create_params.ColumnMapping | Omit = omit,
+        hyperparams: autoscientist_create_params.Hyperparams | Omit = omit,
+        augmentation_domain_rows: float | Omit = omit,
+        augmentation_general_rows: float | Omit = omit,
+        idempotency_key: str | Omit = omit,
+        voucher: str | Omit = omit,
+        max_iterations: float | Omit = omit,
+        target_win_rate: float | Omit = omit,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> AutoscientistRun:
+        """Starts an iterative AutoScientist loop on a dataset you own.
+
+        The loop runs up to
+        max_iterations training cycles, stopping early when target_win_rate is achieved.
+        Omitted parameters are resolved to platform defaults for the selected model and
+        returned in the response. Poll GET /autoscientist/{experiment_id} for status,
+        then GET /autoscientist/{experiment_id}/download once it succeeds. The dataset
+        must have finished processing: adapt it first with
+        [POST /datasets/{dataset_id}/adapt](/api/python/resources/datasets/methods/adapt),
+        or ingest it raw with
+        [POST /datasets](/api/python/resources/datasets/methods/create) when it already
+        holds prompt and completion columns.
+
+        Args:
+          dataset_id: The dataset to train on. Must be a dataset you own that has finished processing.
+
+          model: Base model id from GET /autoscientist/models. By default, AutoScientist selects
+              a suitable model. The resolved model is returned in the response `model` field.
+
+          training_method: Training objective. Pass `alignment` to train on preference pairs; the dataset
+              must have been prepared with `training_type: preference_pairs`. An alignment run
+              trains in two stages — supervised first, then preference — and this run reports
+              the first until the second begins. Supplying `alignment` for any other dataset
+              has no effect: there are no rejected responses to train against, so the run
+              stays `instruction`. Omitted, it defaults to `instruction` unless an alignment
+              run was already configured for this dataset in the dashboard.
+
+          data_format: Encoding used for the training rows handed to the training provider. Applies to
+              raw datasets only — for an adapted dataset the platform resolves the encoding
+              and this value is ignored. Defaults to `chat`.
+
+          column_mapping: Which dataset columns feed training. When omitted, AutoScientist infers the
+              mapping from the dataset. Required columns depend on the data format.
+
+          hyperparams: Hyperparameter overrides. Not advised. AutoScientist derives these values from
+              the resolved model and the effective dataset size; any field supplied here
+              replaces the derived value for that field. Most fields therefore have no fixed
+              default — where one is listed below it is a constant, and everything else is
+              computed per run. Call POST /autoscientist/recommend-hyperparams to inspect the
+              derived values for a dataset without launching a run.
+
+          augmentation_domain_rows: Number of synthetic domain-targeted rows to generate and append to the dataset
+              before training. These are additional to your own rows, not a resampling of
+              them, and count toward the effective training size used to derive
+              hyperparameters. Defaults to 0 (no augmentation).
+
+          augmentation_general_rows: Number of synthetic general-diversity rows to generate and append to the dataset
+              before training. These are additional to your own rows, not a resampling of
+              them, and count toward the effective training size used to derive
+              hyperparameters. Defaults to 0 (no augmentation).
+
+          idempotency_key: Client-generated key for safe retries. Scoped to `dataset_id`: while a run
+              started with this key is still in progress, repeating the request returns that
+              run instead of starting a second one. Once the run reaches a terminal state
+              (succeeded, failed or cancelled) the key no longer matches and the same request
+              starts a new run.
+
+          voucher: Optional discount voucher code.
+
+          max_iterations: Maximum number of iterations to run. Defaults to the resolved model
+              configuration (currently 3). The resolved value is returned in the response
+              `max_iterations` field.
+
+          target_win_rate: Target win rate for the AutoScientist loop (between 0.5 and 1 inclusive).
+              Defaults to 0.7 for small models and 0.8 for larger models. The resolved value
+              is returned in the response `target_win_rate` field.
+
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        return self._post(
+            "/api/v1/autoscientist",
+            body=maybe_transform(
+                {
+                    "dataset_id": dataset_id,
+                    "model": model,
+                    "training_method": training_method,
+                    "data_format": data_format,
+                    "column_mapping": column_mapping,
+                    "hyperparams": hyperparams,
+                    "augmentation_domain_rows": augmentation_domain_rows,
+                    "augmentation_general_rows": augmentation_general_rows,
+                    "idempotency_key": idempotency_key,
+                    "voucher": voucher,
+                    "max_iterations": max_iterations,
+                    "target_win_rate": target_win_rate,
+                },
+                autoscientist_create_params.AutoscientistCreateParams,
+            ),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=AutoscientistRun,
+        )
+
+    def list(
+        self,
+        *,
+        limit: float | Omit = omit,
+        cursor: str | Omit = omit,
+        dataset_id: str | Omit = omit,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> SyncCursorRuns[AutoscientistRun]:
+        """
+        List AutoScientist runs
+
+        Args:
+          limit: Page size (max 100, default 20).
+
+          cursor: next_cursor from a previous page.
+
+          dataset_id: Only runs for this dataset.
+
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        return self._get_api_list(
+            "/api/v1/autoscientist",
+            page=SyncCursorRuns[AutoscientistRun],
+            options=make_request_options(
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                query=maybe_transform(
+                    {
+                        "limit": limit,
+                        "cursor": cursor,
+                        "dataset_id": dataset_id,
+                    },
+                    autoscientist_list_params.AutoscientistListParams,
+                ),
+            ),
+            model=AutoscientistRun,
+        )
+
+    def cancel(
+        self,
+        experiment_id: str,
+        *,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> AutoscientistRun:
+        """
+        Cancel an AutoScientist run
+
+        Args:
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        if not experiment_id:
+            raise ValueError(f"Expected a non-empty value for `experiment_id` but received {experiment_id!r}")
+        return self._post(
+            path_template("/api/v1/autoscientist/{experiment_id}/cancel", experiment_id=experiment_id),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=AutoscientistRun,
+        )
+
+    def download(
+        self,
+        experiment_id: str,
+        *,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> BinaryAPIResponse:
+        """
+        Download the best trained model artifact
+
+        Args:
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        if not experiment_id:
+            raise ValueError(f"Expected a non-empty value for `experiment_id` but received {experiment_id!r}")
+        extra_headers = {"Accept": "application/gzip", **(extra_headers or {})}
+        return self._get(
+            path_template("/api/v1/autoscientist/{experiment_id}/download", experiment_id=experiment_id),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=BinaryAPIResponse,
+        )
+
+    def get(
+        self,
+        experiment_id: str,
+        *,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> AutoscientistRun:
+        """
+        Retrieve an AutoScientist run
+
+        Args:
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        if not experiment_id:
+            raise ValueError(f"Expected a non-empty value for `experiment_id` but received {experiment_id!r}")
+        return self._get(
+            path_template("/api/v1/autoscientist/{experiment_id}", experiment_id=experiment_id),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=AutoscientistRun,
+        )
+
+    def list_models(
+        self,
+        *,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> AutoscientistListModelsResponse:
+        """
+        Returns the set of base models that can be used as the `model` field when
+        creating an AutoScientist run.
+        """
+        return self._get(
+            "/api/v1/autoscientist/models",
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=AutoscientistListModelsResponse,
+        )
+
+    def recommend_hyperparams(
+        self,
+        *,
+        dataset_id: str,
+        model: str | Omit = omit,
+        augmentation_domain_rows: float | Omit = omit,
+        augmentation_general_rows: float | Omit = omit,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> AutoscientistRecommendHyperparamsResponse:
+        """
+        Returns the hyperparameters AutoScientist derives for a model and the dataset's
+        effective training size (rows plus planned augmentation). Nothing is launched.
+        Omit `model` to size against the model POST /autoscientist would select for this
+        dataset; the resolved id is returned with the values. POST /autoscientist
+        applies the same values when `hyperparams` is omitted.
+
+        Args:
+          dataset_id: The dataset the hyperparameters are sized for. Must be a dataset you own that
+              has finished processing.
+
+          model: Base model id from GET /autoscientist/models to tune for. Omit to size the
+              recommendation against the model POST /autoscientist selects for this dataset;
+              the resolved id is returned in the response `model` field. That pick assumes no
+              `column_mapping`, so a create request supplying `column_mapping.reasoning_trace`
+              can resolve a different model. Pass the returned `model` back on create to pin
+              it.
+
+          augmentation_domain_rows: Number of synthetic domain-targeted rows you plan to generate. These are
+              additional to your own rows and count toward the effective training size, so the
+              recommendation matches what you will launch. Defaults to 0 (no augmentation).
+
+          augmentation_general_rows: Number of synthetic general-diversity rows you plan to generate. These are
+              additional to your own rows and count toward the effective training size.
+              Defaults to 0 (no augmentation).
+
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        return self._post(
+            "/api/v1/autoscientist/recommend-hyperparams",
+            body=maybe_transform(
+                {
+                    "dataset_id": dataset_id,
+                    "model": model,
+                    "augmentation_domain_rows": augmentation_domain_rows,
+                    "augmentation_general_rows": augmentation_general_rows,
+                },
+                autoscientist_recommend_hyperparams_params.AutoscientistRecommendHyperparamsParams,
+            ),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=AutoscientistRecommendHyperparamsResponse,
+        )
+
+    # --- Custom convenience methods (not generated by Stainless) ---
+
+    def wait_for_completion(
+        self,
+        experiment_id: str,
+        *,
+        initial_interval: float = TRAINING_INITIAL_INTERVAL,
+        max_interval: float = TRAINING_MAX_INTERVAL,
+        backoff_factor: float = 2.0,
+        timeout: float = TRAINING_TIMEOUT,
+    ) -> AutoscientistRun:
+        """Poll an AutoScientist run until it succeeds, fails, or is cancelled.
+
+        Args:
+            experiment_id: Run to poll.
+            initial_interval: Starting poll interval in seconds (default 10).
+            max_interval: Maximum poll interval in seconds (default 60).
+            backoff_factor: Backoff multiplier (default 2).
+            timeout: Maximum wait in seconds (default 14400, i.e. 4 hours).
+
+        Raises:
+            TrainingTimeout: If timeout is exceeded. The run keeps going server-side.
+        """
+        return poll_until_terminal(
+            self.get,
+            experiment_id,
+            initial_interval=initial_interval,
+            max_interval=max_interval,
+            backoff_factor=backoff_factor,
+            timeout=timeout,
+            terminal_statuses=TRAINING_TERMINAL_STATUSES,
+            timeout_error=TrainingTimeout,
+        )
+
+
+class AsyncAutoscientistResource(AsyncAPIResource):
+    @cached_property
+    def with_raw_response(self) -> AsyncAutoscientistResourceWithRawResponse:
+        """
+        This property can be used as a prefix for any HTTP method call to return
+        the raw response object instead of the parsed content.
+
+        For more information, see https://www.github.com/adaptionlabs/adaption-python#accessing-raw-response-data-eg-headers
+        """
+        return AsyncAutoscientistResourceWithRawResponse(self)
+
+    @cached_property
+    def with_streaming_response(self) -> AsyncAutoscientistResourceWithStreamingResponse:
+        """
+        An alternative to `.with_raw_response` that doesn't eagerly read the response body.
+
+        For more information, see https://www.github.com/adaptionlabs/adaption-python#with_streaming_response
+        """
+        return AsyncAutoscientistResourceWithStreamingResponse(self)
+
+    async def create(
+        self,
+        *,
+        dataset_id: str,
+        model: str | Omit = omit,
+        training_method: Literal["instruction", "alignment"] | Omit = omit,
+        data_format: Literal["chat", "instruction"] | Omit = omit,
+        column_mapping: autoscientist_create_params.ColumnMapping | Omit = omit,
+        hyperparams: autoscientist_create_params.Hyperparams | Omit = omit,
+        augmentation_domain_rows: float | Omit = omit,
+        augmentation_general_rows: float | Omit = omit,
+        idempotency_key: str | Omit = omit,
+        voucher: str | Omit = omit,
+        max_iterations: float | Omit = omit,
+        target_win_rate: float | Omit = omit,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> AutoscientistRun:
+        """Starts an iterative AutoScientist loop on a dataset you own.
+
+        The loop runs up to
+        max_iterations training cycles, stopping early when target_win_rate is achieved.
+        Omitted parameters are resolved to platform defaults for the selected model and
+        returned in the response. Poll GET /autoscientist/{experiment_id} for status,
+        then GET /autoscientist/{experiment_id}/download once it succeeds. The dataset
+        must have finished processing: adapt it first with
+        [POST /datasets/{dataset_id}/adapt](/api/python/resources/datasets/methods/adapt),
+        or ingest it raw with
+        [POST /datasets](/api/python/resources/datasets/methods/create) when it already
+        holds prompt and completion columns.
+
+        Args:
+          dataset_id: The dataset to train on. Must be a dataset you own that has finished processing.
+
+          model: Base model id from GET /autoscientist/models. By default, AutoScientist selects
+              a suitable model. The resolved model is returned in the response `model` field.
+
+          training_method: Training objective. Pass `alignment` to train on preference pairs; the dataset
+              must have been prepared with `training_type: preference_pairs`. An alignment run
+              trains in two stages — supervised first, then preference — and this run reports
+              the first until the second begins. Supplying `alignment` for any other dataset
+              has no effect: there are no rejected responses to train against, so the run
+              stays `instruction`. Omitted, it defaults to `instruction` unless an alignment
+              run was already configured for this dataset in the dashboard.
+
+          data_format: Encoding used for the training rows handed to the training provider. Applies to
+              raw datasets only — for an adapted dataset the platform resolves the encoding
+              and this value is ignored. Defaults to `chat`.
+
+          column_mapping: Which dataset columns feed training. When omitted, AutoScientist infers the
+              mapping from the dataset. Required columns depend on the data format.
+
+          hyperparams: Hyperparameter overrides. Not advised. AutoScientist derives these values from
+              the resolved model and the effective dataset size; any field supplied here
+              replaces the derived value for that field. Most fields therefore have no fixed
+              default — where one is listed below it is a constant, and everything else is
+              computed per run. Call POST /autoscientist/recommend-hyperparams to inspect the
+              derived values for a dataset without launching a run.
+
+          augmentation_domain_rows: Number of synthetic domain-targeted rows to generate and append to the dataset
+              before training. These are additional to your own rows, not a resampling of
+              them, and count toward the effective training size used to derive
+              hyperparameters. Defaults to 0 (no augmentation).
+
+          augmentation_general_rows: Number of synthetic general-diversity rows to generate and append to the dataset
+              before training. These are additional to your own rows, not a resampling of
+              them, and count toward the effective training size used to derive
+              hyperparameters. Defaults to 0 (no augmentation).
+
+          idempotency_key: Client-generated key for safe retries. Scoped to `dataset_id`: while a run
+              started with this key is still in progress, repeating the request returns that
+              run instead of starting a second one. Once the run reaches a terminal state
+              (succeeded, failed or cancelled) the key no longer matches and the same request
+              starts a new run.
+
+          voucher: Optional discount voucher code.
+
+          max_iterations: Maximum number of iterations to run. Defaults to the resolved model
+              configuration (currently 3). The resolved value is returned in the response
+              `max_iterations` field.
+
+          target_win_rate: Target win rate for the AutoScientist loop (between 0.5 and 1 inclusive).
+              Defaults to 0.7 for small models and 0.8 for larger models. The resolved value
+              is returned in the response `target_win_rate` field.
+
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        return await self._post(
+            "/api/v1/autoscientist",
+            body=await async_maybe_transform(
+                {
+                    "dataset_id": dataset_id,
+                    "model": model,
+                    "training_method": training_method,
+                    "data_format": data_format,
+                    "column_mapping": column_mapping,
+                    "hyperparams": hyperparams,
+                    "augmentation_domain_rows": augmentation_domain_rows,
+                    "augmentation_general_rows": augmentation_general_rows,
+                    "idempotency_key": idempotency_key,
+                    "voucher": voucher,
+                    "max_iterations": max_iterations,
+                    "target_win_rate": target_win_rate,
+                },
+                autoscientist_create_params.AutoscientistCreateParams,
+            ),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=AutoscientistRun,
+        )
+
+    def list(
+        self,
+        *,
+        limit: float | Omit = omit,
+        cursor: str | Omit = omit,
+        dataset_id: str | Omit = omit,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> AsyncPaginator[AutoscientistRun, AsyncCursorRuns[AutoscientistRun]]:
+        """
+        List AutoScientist runs
+
+        Args:
+          limit: Page size (max 100, default 20).
+
+          cursor: next_cursor from a previous page.
+
+          dataset_id: Only runs for this dataset.
+
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        return self._get_api_list(
+            "/api/v1/autoscientist",
+            page=AsyncCursorRuns[AutoscientistRun],
+            options=make_request_options(
+                extra_headers=extra_headers,
+                extra_query=extra_query,
+                extra_body=extra_body,
+                timeout=timeout,
+                query=maybe_transform(
+                    {
+                        "limit": limit,
+                        "cursor": cursor,
+                        "dataset_id": dataset_id,
+                    },
+                    autoscientist_list_params.AutoscientistListParams,
+                ),
+            ),
+            model=AutoscientistRun,
+        )
+
+    async def cancel(
+        self,
+        experiment_id: str,
+        *,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> AutoscientistRun:
+        """
+        Cancel an AutoScientist run
+
+        Args:
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        if not experiment_id:
+            raise ValueError(f"Expected a non-empty value for `experiment_id` but received {experiment_id!r}")
+        return await self._post(
+            path_template("/api/v1/autoscientist/{experiment_id}/cancel", experiment_id=experiment_id),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=AutoscientistRun,
+        )
+
+    async def download(
+        self,
+        experiment_id: str,
+        *,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> AsyncBinaryAPIResponse:
+        """
+        Download the best trained model artifact
+
+        Args:
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        if not experiment_id:
+            raise ValueError(f"Expected a non-empty value for `experiment_id` but received {experiment_id!r}")
+        extra_headers = {"Accept": "application/gzip", **(extra_headers or {})}
+        return await self._get(
+            path_template("/api/v1/autoscientist/{experiment_id}/download", experiment_id=experiment_id),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=AsyncBinaryAPIResponse,
+        )
+
+    async def get(
+        self,
+        experiment_id: str,
+        *,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> AutoscientistRun:
+        """
+        Retrieve an AutoScientist run
+
+        Args:
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        if not experiment_id:
+            raise ValueError(f"Expected a non-empty value for `experiment_id` but received {experiment_id!r}")
+        return await self._get(
+            path_template("/api/v1/autoscientist/{experiment_id}", experiment_id=experiment_id),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=AutoscientistRun,
+        )
+
+    async def list_models(
+        self,
+        *,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> AutoscientistListModelsResponse:
+        """
+        Returns the set of base models that can be used as the `model` field when
+        creating an AutoScientist run.
+        """
+        return await self._get(
+            "/api/v1/autoscientist/models",
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=AutoscientistListModelsResponse,
+        )
+
+    async def recommend_hyperparams(
+        self,
+        *,
+        dataset_id: str,
+        model: str | Omit = omit,
+        augmentation_domain_rows: float | Omit = omit,
+        augmentation_general_rows: float | Omit = omit,
+        # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
+        # The extra values given here take precedence over values defined on the client or passed to this method.
+        extra_headers: Headers | None = None,
+        extra_query: Query | None = None,
+        extra_body: Body | None = None,
+        timeout: float | httpx.Timeout | None | NotGiven = not_given,
+    ) -> AutoscientistRecommendHyperparamsResponse:
+        """
+        Returns the hyperparameters AutoScientist derives for a model and the dataset's
+        effective training size (rows plus planned augmentation). Nothing is launched.
+        Omit `model` to size against the model POST /autoscientist would select for this
+        dataset; the resolved id is returned with the values. POST /autoscientist
+        applies the same values when `hyperparams` is omitted.
+
+        Args:
+          dataset_id: The dataset the hyperparameters are sized for. Must be a dataset you own that
+              has finished processing.
+
+          model: Base model id from GET /autoscientist/models to tune for. Omit to size the
+              recommendation against the model POST /autoscientist selects for this dataset;
+              the resolved id is returned in the response `model` field. That pick assumes no
+              `column_mapping`, so a create request supplying `column_mapping.reasoning_trace`
+              can resolve a different model. Pass the returned `model` back on create to pin
+              it.
+
+          augmentation_domain_rows: Number of synthetic domain-targeted rows you plan to generate. These are
+              additional to your own rows and count toward the effective training size, so the
+              recommendation matches what you will launch. Defaults to 0 (no augmentation).
+
+          augmentation_general_rows: Number of synthetic general-diversity rows you plan to generate. These are
+              additional to your own rows and count toward the effective training size.
+              Defaults to 0 (no augmentation).
+
+          extra_headers: Send extra headers
+
+          extra_query: Add additional query parameters to the request
+
+          extra_body: Add additional JSON properties to the request
+
+          timeout: Override the client-level default timeout for this request, in seconds
+        """
+        return await self._post(
+            "/api/v1/autoscientist/recommend-hyperparams",
+            body=await async_maybe_transform(
+                {
+                    "dataset_id": dataset_id,
+                    "model": model,
+                    "augmentation_domain_rows": augmentation_domain_rows,
+                    "augmentation_general_rows": augmentation_general_rows,
+                },
+                autoscientist_recommend_hyperparams_params.AutoscientistRecommendHyperparamsParams,
+            ),
+            options=make_request_options(
+                extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout
+            ),
+            cast_to=AutoscientistRecommendHyperparamsResponse,
+        )
+
+    # --- Custom convenience methods (not generated by Stainless) ---
+
+    async def wait_for_completion(
+        self,
+        experiment_id: str,
+        *,
+        initial_interval: float = TRAINING_INITIAL_INTERVAL,
+        max_interval: float = TRAINING_MAX_INTERVAL,
+        backoff_factor: float = 2.0,
+        timeout: float = TRAINING_TIMEOUT,
+    ) -> AutoscientistRun:
+        """Poll an AutoScientist run until it succeeds, fails, or is cancelled.
+
+        Args:
+            experiment_id: Run to poll.
+            initial_interval: Starting poll interval in seconds (default 10).
+            max_interval: Maximum poll interval in seconds (default 60).
+            backoff_factor: Backoff multiplier (default 2).
+            timeout: Maximum wait in seconds (default 14400, i.e. 4 hours).
+
+        Raises:
+            TrainingTimeout: If timeout is exceeded. The run keeps going server-side.
+        """
+        return await async_poll_until_terminal(
+            self.get,
+            experiment_id,
+            initial_interval=initial_interval,
+            max_interval=max_interval,
+            backoff_factor=backoff_factor,
+            timeout=timeout,
+            terminal_statuses=TRAINING_TERMINAL_STATUSES,
+            timeout_error=TrainingTimeout,
+        )
+
+
+class AutoscientistResourceWithRawResponse:
+    def __init__(self, autoscientist: AutoscientistResource) -> None:
+        self._autoscientist = autoscientist
+
+        self.create = to_raw_response_wrapper(
+            autoscientist.create,
+        )
+        self.list = to_raw_response_wrapper(
+            autoscientist.list,
+        )
+        self.cancel = to_raw_response_wrapper(
+            autoscientist.cancel,
+        )
+        self.download = to_custom_raw_response_wrapper(
+            autoscientist.download,
+            BinaryAPIResponse,
+        )
+        self.get = to_raw_response_wrapper(
+            autoscientist.get,
+        )
+        self.list_models = to_raw_response_wrapper(
+            autoscientist.list_models,
+        )
+        self.recommend_hyperparams = to_raw_response_wrapper(
+            autoscientist.recommend_hyperparams,
+        )
+
+
+class AsyncAutoscientistResourceWithRawResponse:
+    def __init__(self, autoscientist: AsyncAutoscientistResource) -> None:
+        self._autoscientist = autoscientist
+
+        self.create = async_to_raw_response_wrapper(
+            autoscientist.create,
+        )
+        self.list = async_to_raw_response_wrapper(
+            autoscientist.list,
+        )
+        self.cancel = async_to_raw_response_wrapper(
+            autoscientist.cancel,
+        )
+        self.download = async_to_custom_raw_response_wrapper(
+            autoscientist.download,
+            AsyncBinaryAPIResponse,
+        )
+        self.get = async_to_raw_response_wrapper(
+            autoscientist.get,
+        )
+        self.list_models = async_to_raw_response_wrapper(
+            autoscientist.list_models,
+        )
+        self.recommend_hyperparams = async_to_raw_response_wrapper(
+            autoscientist.recommend_hyperparams,
+        )
+
+
+class AutoscientistResourceWithStreamingResponse:
+    def __init__(self, autoscientist: AutoscientistResource) -> None:
+        self._autoscientist = autoscientist
+
+        self.create = to_streamed_response_wrapper(
+            autoscientist.create,
+        )
+        self.list = to_streamed_response_wrapper(
+            autoscientist.list,
+        )
+        self.cancel = to_streamed_response_wrapper(
+            autoscientist.cancel,
+        )
+        self.download = to_custom_streamed_response_wrapper(
+            autoscientist.download,
+            StreamedBinaryAPIResponse,
+        )
+        self.get = to_streamed_response_wrapper(
+            autoscientist.get,
+        )
+        self.list_models = to_streamed_response_wrapper(
+            autoscientist.list_models,
+        )
+        self.recommend_hyperparams = to_streamed_response_wrapper(
+            autoscientist.recommend_hyperparams,
+        )
+
+
+class AsyncAutoscientistResourceWithStreamingResponse:
+    def __init__(self, autoscientist: AsyncAutoscientistResource) -> None:
+        self._autoscientist = autoscientist
+
+        self.create = async_to_streamed_response_wrapper(
+            autoscientist.create,
+        )
+        self.list = async_to_streamed_response_wrapper(
+            autoscientist.list,
+        )
+        self.cancel = async_to_streamed_response_wrapper(
+            autoscientist.cancel,
+        )
+        self.download = async_to_custom_streamed_response_wrapper(
+            autoscientist.download,
+            AsyncStreamedBinaryAPIResponse,
+        )
+        self.get = async_to_streamed_response_wrapper(
+            autoscientist.get,
+        )
+        self.list_models = async_to_streamed_response_wrapper(
+            autoscientist.list_models,
+        )
+        self.recommend_hyperparams = async_to_streamed_response_wrapper(
+            autoscientist.recommend_hyperparams,
+        )

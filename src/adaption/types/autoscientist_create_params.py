@@ -1,0 +1,230 @@
+# File generated from our OpenAPI spec by Stainless. See CONTRIBUTING.md for details.
+
+from __future__ import annotations
+
+from typing import Union
+from typing_extensions import Literal, Required, TypedDict
+
+__all__ = ["AutoscientistCreateParams", "ColumnMapping", "Hyperparams"]
+
+
+class AutoscientistCreateParams(TypedDict, total=False):
+    dataset_id: Required[str]
+    """The dataset to train on.
+
+    Must be a dataset you own that has finished processing.
+    """
+
+    model: str
+    """Base model id from GET /autoscientist/models.
+
+    By default, AutoScientist selects a suitable model. The resolved model is
+    returned in the response `model` field.
+    """
+
+    training_method: Literal["instruction", "alignment"]
+    """Training objective.
+
+    Pass `alignment` to train on preference pairs; the dataset must have been
+    prepared with `training_type: preference_pairs`. An alignment run trains in two
+    stages — supervised first, then preference — and this run reports the first
+    until the second begins. Supplying `alignment` for any other dataset has no
+    effect: there are no rejected responses to train against, so the run stays
+    `instruction`. Omitted, it defaults to `instruction` unless an alignment run was
+    already configured for this dataset in the dashboard.
+    """
+
+    data_format: Literal["chat", "instruction"]
+    """Encoding used for the training rows handed to the training provider.
+
+    Applies to raw datasets only — for an adapted dataset the platform resolves the
+    encoding and this value is ignored. Defaults to `chat`.
+    """
+
+    column_mapping: ColumnMapping
+    """Which dataset columns feed training.
+
+    When omitted, AutoScientist infers the mapping from the dataset. Required
+    columns depend on the data format.
+    """
+
+    hyperparams: Hyperparams
+    """Hyperparameter overrides.
+
+    Not advised. AutoScientist derives these values from the resolved model and the
+    effective dataset size; any field supplied here replaces the derived value for
+    that field. Most fields therefore have no fixed default — where one is listed
+    below it is a constant, and everything else is computed per run. Call POST
+    /autoscientist/recommend-hyperparams to inspect the derived values for a dataset
+    without launching a run.
+    """
+
+    augmentation_domain_rows: float
+    """
+    Number of synthetic domain-targeted rows to generate and append to the dataset
+    before training. These are additional to your own rows, not a resampling of
+    them, and count toward the effective training size used to derive
+    hyperparameters. Defaults to 0 (no augmentation).
+    """
+
+    augmentation_general_rows: float
+    """
+    Number of synthetic general-diversity rows to generate and append to the dataset
+    before training. These are additional to your own rows, not a resampling of
+    them, and count toward the effective training size used to derive
+    hyperparameters. Defaults to 0 (no augmentation).
+    """
+
+    idempotency_key: str
+    """Client-generated key for safe retries.
+
+    Scoped to `dataset_id`: while a run started with this key is still in progress,
+    repeating the request returns that run instead of starting a second one. Once
+    the run reaches a terminal state (succeeded, failed or cancelled) the key no
+    longer matches and the same request starts a new run.
+    """
+
+    voucher: str
+    """Optional discount voucher code."""
+
+    max_iterations: float
+    """Maximum number of iterations to run.
+
+    Defaults to the resolved model configuration (currently 3). The resolved value
+    is returned in the response `max_iterations` field.
+    """
+
+    target_win_rate: float
+    """Target win rate for the AutoScientist loop (between 0.5 and 1 inclusive).
+
+    Defaults to 0.7 for small models and 0.8 for larger models. The resolved value
+    is returned in the response `target_win_rate` field.
+    """
+
+
+class ColumnMapping(TypedDict, total=False):
+    """Which dataset columns feed training.
+
+    When omitted, AutoScientist infers the mapping from the dataset. Required columns depend on the data format.
+    """
+
+    prompt: str
+    """Source column holding the prompt/instruction text."""
+
+    completion: str
+    """Source column holding the target completion/response.
+
+    Used for supervised (sft) training.
+    """
+
+    reasoning_trace: str
+    """Optional source column holding a reasoning trace to train on.
+
+    Supported on instruction runs with a model whose GET /autoscientist/models entry
+    reports `train_with_reasoning: true`; naming it with any other model on such a
+    run is rejected.
+    """
+
+    chosen: str
+    """Source column holding the preferred response.
+
+    Used for preference (dpo) training, where a row carries two completions rather
+    than one. Pair it with `rejected`.
+    """
+
+    rejected: str
+    """Source column holding the rejected response. Pair it with `chosen`."""
+
+
+class Hyperparams(TypedDict, total=False):
+    """Hyperparameter overrides.
+
+    Not advised. AutoScientist derives these values from the resolved model and the effective dataset size; any field supplied here replaces the derived value for that field. Most fields therefore have no fixed default — where one is listed below it is a constant, and everything else is computed per run. Call POST /autoscientist/recommend-hyperparams to inspect the derived values for a dataset without launching a run.
+    """
+
+    training_type: Literal["lora", "full"]
+    """Training strategy override.
+
+    AutoScientist optimizes this by default; set it only when strictly necessary.
+    """
+
+    n_epochs: float
+
+    learning_rate: float
+
+    batch_size: Union[Literal["max"], int]
+    """Either the literal 'max' or an integer of 1 or more.
+
+    The allowed range depends on the base model, the training type (LoRA or full)
+    and the training method (DPO is often lower than SFT); a launch with a value
+    outside it is rejected with a 400 that names the range. 'max' always fits.
+    Defaults to 'max'.
+    """
+
+    lora_r: float
+
+    lora_alpha: float
+    """Must be 1× or 2× lora_r.
+
+    Only checked when you supply lora_r in the same request; otherwise it is
+    validated against the platform default.
+    """
+
+    lora_dropout: float
+    """Dropout applied to the LoRA layers. Defaults to 0."""
+
+    lora_trainable_modules: str
+    """'all-linear' or comma-separated module list (e.g. 'q_proj,v_proj')."""
+
+    lr_scheduler_type: Literal["linear", "cosine"]
+
+    min_lr_ratio: float
+
+    scheduler_num_cycles: float
+    """Number of cosine decay cycles across training.
+
+    Must be greater than 0. Defaults to 0.5, a single half-cycle decay from the peak
+    learning rate down to the floor.
+    """
+
+    warmup_ratio: float
+
+    max_grad_norm: float
+
+    weight_decay: float
+    """L2 penalty applied to the weights. Defaults to 0."""
+
+    train_on_inputs: bool
+    """
+    Whether training loss is computed over the prompt tokens as well as the
+    completion. `true` trains on the full sequence, `false` trains only on the
+    completion. Omit to let the platform decide per example, which is the default.
+    """
+
+    dpo_beta: float
+    """Controls how much the model can deviate from the reference model.
+
+    Lower = more aggressive updates toward preferred responses; higher = stays
+    closer to reference behavior.
+    """
+
+    dpo_normalize_logratios_by_length: bool
+    """Normalizes log ratios by sample length during DPO loss calculation.
+
+    Automatically set to true when simpo_gamma > 0.
+    """
+
+    rpo_alpha: float
+    """
+    RPO loss modifier: incorporates the NLL loss on selected samples with this
+    weight. Defaults to 0.0 (standard DPO loss). Mutually exclusive with simpo_gamma
+    — both above 0 is rejected.
+    """
+
+    simpo_gamma: float
+    """
+    SimPO loss modifier: adds a margin to the loss, force-enables length
+    normalization, and excludes reference logits. Defaults to 0.0 (off). Raise
+    dpo_beta alongside it. Mutually exclusive with rpo_alpha — both above 0 is
+    rejected.
+    """
