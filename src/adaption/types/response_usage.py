@@ -17,3 +17,9 @@ class ResponseUsage(BaseModel):
     input_tokens_details: Optional[Dict[str, object]] = None
 
     output_tokens_details: Optional[Dict[str, object]] = None
+
+    cost: Optional[float] = None
+    """Cost of the request in US dollars.
+
+    Missing when a model call did not report its cost.
+    """

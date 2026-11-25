@@ -68,6 +68,7 @@ class AutoscientistResource(SyncAPIResource):
         *,
         dataset_id: str,
         model: str | Omit = omit,
+        warm_start: autoscientist_create_params.WarmStart | Omit = omit,
         training_method: Literal["instruction", "alignment"] | Omit = omit,
         data_format: Literal["chat", "instruction"] | Omit = omit,
         column_mapping: autoscientist_create_params.ColumnMapping | Omit = omit,
@@ -103,6 +104,18 @@ class AutoscientistResource(SyncAPIResource):
 
           model: Base model id from GET /autoscientist/models. By default, AutoScientist selects
               a suitable model. The resolved model is returned in the response `model` field.
+
+          warm_start: Train from your own checkpoint instead of the stock weights of `model`. `model`
+              is required with it and must be the base the checkpoint was derived from: the
+              checkpoint is checked against that base's architecture (layer count, hidden
+              size, attention heads, vocabulary, …) before anything is launched, and a
+              mismatch is rejected with 400 — a Qwen3-4B checkpoint cannot train on
+              Qwen/Qwen3.5-4B. Evaluation compares each trained iteration against your
+              checkpoint itself, not the stock `model`, so the win rate measures what training
+              added. Before the first iteration trains, the checkpoint is prepared for serving
+              so it can be evaluated; a checkpoint that cannot be served fails the run before
+              any training is billed. For a LoRA adapter, training continues as LoRA with the
+              adapter's own shape; hyperparams that contradict it are rejected.
 
           training_method: Training objective. Pass `alignment` to train on preference pairs; the dataset
               must have been prepared with `training_type: preference_pairs`. An alignment run
@@ -166,6 +179,7 @@ class AutoscientistResource(SyncAPIResource):
                 {
                     "dataset_id": dataset_id,
                     "model": model,
+                    "warm_start": warm_start,
                     "training_method": training_method,
                     "data_format": data_format,
                     "column_mapping": column_mapping,
@@ -483,6 +497,7 @@ class AsyncAutoscientistResource(AsyncAPIResource):
         *,
         dataset_id: str,
         model: str | Omit = omit,
+        warm_start: autoscientist_create_params.WarmStart | Omit = omit,
         training_method: Literal["instruction", "alignment"] | Omit = omit,
         data_format: Literal["chat", "instruction"] | Omit = omit,
         column_mapping: autoscientist_create_params.ColumnMapping | Omit = omit,
@@ -518,6 +533,18 @@ class AsyncAutoscientistResource(AsyncAPIResource):
 
           model: Base model id from GET /autoscientist/models. By default, AutoScientist selects
               a suitable model. The resolved model is returned in the response `model` field.
+
+          warm_start: Train from your own checkpoint instead of the stock weights of `model`. `model`
+              is required with it and must be the base the checkpoint was derived from: the
+              checkpoint is checked against that base's architecture (layer count, hidden
+              size, attention heads, vocabulary, …) before anything is launched, and a
+              mismatch is rejected with 400 — a Qwen3-4B checkpoint cannot train on
+              Qwen/Qwen3.5-4B. Evaluation compares each trained iteration against your
+              checkpoint itself, not the stock `model`, so the win rate measures what training
+              added. Before the first iteration trains, the checkpoint is prepared for serving
+              so it can be evaluated; a checkpoint that cannot be served fails the run before
+              any training is billed. For a LoRA adapter, training continues as LoRA with the
+              adapter's own shape; hyperparams that contradict it are rejected.
 
           training_method: Training objective. Pass `alignment` to train on preference pairs; the dataset
               must have been prepared with `training_type: preference_pairs`. An alignment run
@@ -581,6 +608,7 @@ class AsyncAutoscientistResource(AsyncAPIResource):
                 {
                     "dataset_id": dataset_id,
                     "model": model,
+                    "warm_start": warm_start,
                     "training_method": training_method,
                     "data_format": data_format,
                     "column_mapping": column_mapping,

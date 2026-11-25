@@ -13,6 +13,13 @@ class DatasetRunResponse(BaseModel):
     run_id: Optional[str] = None
     """Unique identifier for this pipeline run. Null for estimate-only requests."""
 
+    dataset_id: Optional[str] = None
+    """The dataset the run writes to.
+
+    Poll GET /datasets/{dataset_id}/status and download from GET
+    /datasets/{dataset_id}/download with this id. Null for estimate-only requests.
+    """
+
     estimated_minutes: float = FieldInfo(alias="estimatedMinutes")
     """Estimated processing time in minutes"""
 

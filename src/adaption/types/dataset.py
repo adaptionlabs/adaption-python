@@ -72,24 +72,25 @@ class Dataset(BaseModel):
     dataset_id: str
     """Unique dataset identifier"""
 
-    kind: Optional[Literal["uploaded", "combined", "invented", "augmented", "translated", "localized", "extended"]] = (
-        None
-    )
+    kind: Optional[
+        Literal["uploaded", "combined", "invented", "augmented", "translated", "localized", "extended", "adapted"]
+    ] = None
     """How this dataset came about.
 
     `uploaded` was supplied by you, `combined` merges several datasets, `invented`
     was generated from a prompt, `augmented` adds rows retrieved from the curated
     pool to another dataset, `translated` / `localized` add translated copies of
-    another dataset’s rows, and `extended` adds a next user turn to each of another
-    dataset’s conversations.
+    another dataset’s rows, `extended` adds a next user turn to each of another
+    dataset’s conversations, and `adapted` is one adapt run of an uploaded or
+    invented dataset, returned only when you request that run’s id directly.
     """
 
     source_dataset_id: Optional[str] = None
     """The dataset this one was derived from.
 
-    Set when `kind` is `augmented`, `translated`, `localized` or `extended`. Null
-    for `uploaded` and `invented`, and for `combined`, which has several sources
-    rather than one.
+    Set when `kind` is `augmented`, `translated`, `localized`, `extended` or
+    `adapted` (the dataset that was adapted). Null for `uploaded` and `invented`,
+    and for `combined`, which has several sources rather than one.
     """
 
     name: Optional[str] = None

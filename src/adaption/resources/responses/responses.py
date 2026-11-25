@@ -90,10 +90,10 @@ class ResponsesResource(SyncAPIResource):
         Creates a Responses API response through the inference gateway.
 
         Args:
-          model: Hosted model identifier, or `stack:<slug>` to call one of your inference stacks.
-              A stack supplies its model and default tools; explicitly requested MCP tools
-              must be enabled on the stack, while file_search can name any of the caller's
-              authorized adapted datasets.
+          model: Hosted model identifier, or `stack/<slug>` to call one of your inference stacks
+              (`stack:<slug>` is still accepted). A stack supplies its model and default
+              tools; explicitly requested MCP tools must be enabled on the stack, while
+              file_search can name any of the caller's authorized adapted datasets.
 
           input: Text input, or an ordered array of messages and items replayed from earlier
               responses. May be omitted when previous_response_id supplies stored conversation
@@ -119,10 +119,11 @@ class ResponsesResource(SyncAPIResource):
               with server_url are called by Adaption with caller-owned authorization;
               file_search runs over authorized adapted datasets; web_search searches the
               public web; code_execution runs in an owner-scoped, network-blocked sandbox.
-              With `model: stack:<id>`, omitted tools means the stack's configured tools (none
-              when tool_choice is "none"), and an empty array means no tools; requested hosted
-              MCP labels must be enabled on the stack, and file_search uses the stack dataset
-              scope when dataset_ids is omitted. connector_id MCP tools are not supported.
+              With `model: stack/<slug>`, omitted tools means the stack's configured tools
+              (none when tool_choice is "none"), and an empty array means no tools; requested
+              hosted MCP labels must be enabled on the stack, and file_search uses the stack
+              dataset scope when dataset_ids is omitted. connector_id MCP tools are not
+              supported.
 
           max_tool_calls: Maximum number of first-party and MCP tool calls to run for this response. Once
               reached, the model is asked to answer without calling more tools.
@@ -187,10 +188,10 @@ class ResponsesResource(SyncAPIResource):
         Creates a Responses API response through the inference gateway.
 
         Args:
-          model: Hosted model identifier, or `stack:<slug>` to call one of your inference stacks.
-              A stack supplies its model and default tools; explicitly requested MCP tools
-              must be enabled on the stack, while file_search can name any of the caller's
-              authorized adapted datasets.
+          model: Hosted model identifier, or `stack/<slug>` to call one of your inference stacks
+              (`stack:<slug>` is still accepted). A stack supplies its model and default
+              tools; explicitly requested MCP tools must be enabled on the stack, while
+              file_search can name any of the caller's authorized adapted datasets.
 
           input: Text input, or an ordered array of messages and items replayed from earlier
               responses. May be omitted when previous_response_id supplies stored conversation
@@ -216,10 +217,11 @@ class ResponsesResource(SyncAPIResource):
               with server_url are called by Adaption with caller-owned authorization;
               file_search runs over authorized adapted datasets; web_search searches the
               public web; code_execution runs in an owner-scoped, network-blocked sandbox.
-              With `model: stack:<id>`, omitted tools means the stack's configured tools (none
-              when tool_choice is "none"), and an empty array means no tools; requested hosted
-              MCP labels must be enabled on the stack, and file_search uses the stack dataset
-              scope when dataset_ids is omitted. connector_id MCP tools are not supported.
+              With `model: stack/<slug>`, omitted tools means the stack's configured tools
+              (none when tool_choice is "none"), and an empty array means no tools; requested
+              hosted MCP labels must be enabled on the stack, and file_search uses the stack
+              dataset scope when dataset_ids is omitted. connector_id MCP tools are not
+              supported.
 
           max_tool_calls: Maximum number of first-party and MCP tool calls to run for this response. Once
               reached, the model is asked to answer without calling more tools.
@@ -284,10 +286,10 @@ class ResponsesResource(SyncAPIResource):
         Creates a Responses API response through the inference gateway.
 
         Args:
-          model: Hosted model identifier, or `stack:<slug>` to call one of your inference stacks.
-              A stack supplies its model and default tools; explicitly requested MCP tools
-              must be enabled on the stack, while file_search can name any of the caller's
-              authorized adapted datasets.
+          model: Hosted model identifier, or `stack/<slug>` to call one of your inference stacks
+              (`stack:<slug>` is still accepted). A stack supplies its model and default
+              tools; explicitly requested MCP tools must be enabled on the stack, while
+              file_search can name any of the caller's authorized adapted datasets.
 
           input: Text input, or an ordered array of messages and items replayed from earlier
               responses. May be omitted when previous_response_id supplies stored conversation
@@ -313,10 +315,11 @@ class ResponsesResource(SyncAPIResource):
               with server_url are called by Adaption with caller-owned authorization;
               file_search runs over authorized adapted datasets; web_search searches the
               public web; code_execution runs in an owner-scoped, network-blocked sandbox.
-              With `model: stack:<id>`, omitted tools means the stack's configured tools (none
-              when tool_choice is "none"), and an empty array means no tools; requested hosted
-              MCP labels must be enabled on the stack, and file_search uses the stack dataset
-              scope when dataset_ids is omitted. connector_id MCP tools are not supported.
+              With `model: stack/<slug>`, omitted tools means the stack's configured tools
+              (none when tool_choice is "none"), and an empty array means no tools; requested
+              hosted MCP labels must be enabled on the stack, and file_search uses the stack
+              dataset scope when dataset_ids is omitted. connector_id MCP tools are not
+              supported.
 
           max_tool_calls: Maximum number of first-party and MCP tool calls to run for this response. Once
               reached, the model is asked to answer without calling more tools.
@@ -548,10 +551,10 @@ class AsyncResponsesResource(AsyncAPIResource):
         Creates a Responses API response through the inference gateway.
 
         Args:
-          model: Hosted model identifier, or `stack:<slug>` to call one of your inference stacks.
-              A stack supplies its model and default tools; explicitly requested MCP tools
-              must be enabled on the stack, while file_search can name any of the caller's
-              authorized adapted datasets.
+          model: Hosted model identifier, or `stack/<slug>` to call one of your inference stacks
+              (`stack:<slug>` is still accepted). A stack supplies its model and default
+              tools; explicitly requested MCP tools must be enabled on the stack, while
+              file_search can name any of the caller's authorized adapted datasets.
 
           input: Text input, or an ordered array of messages and items replayed from earlier
               responses. May be omitted when previous_response_id supplies stored conversation
@@ -577,10 +580,11 @@ class AsyncResponsesResource(AsyncAPIResource):
               with server_url are called by Adaption with caller-owned authorization;
               file_search runs over authorized adapted datasets; web_search searches the
               public web; code_execution runs in an owner-scoped, network-blocked sandbox.
-              With `model: stack:<id>`, omitted tools means the stack's configured tools (none
-              when tool_choice is "none"), and an empty array means no tools; requested hosted
-              MCP labels must be enabled on the stack, and file_search uses the stack dataset
-              scope when dataset_ids is omitted. connector_id MCP tools are not supported.
+              With `model: stack/<slug>`, omitted tools means the stack's configured tools
+              (none when tool_choice is "none"), and an empty array means no tools; requested
+              hosted MCP labels must be enabled on the stack, and file_search uses the stack
+              dataset scope when dataset_ids is omitted. connector_id MCP tools are not
+              supported.
 
           max_tool_calls: Maximum number of first-party and MCP tool calls to run for this response. Once
               reached, the model is asked to answer without calling more tools.
@@ -645,10 +649,10 @@ class AsyncResponsesResource(AsyncAPIResource):
         Creates a Responses API response through the inference gateway.
 
         Args:
-          model: Hosted model identifier, or `stack:<slug>` to call one of your inference stacks.
-              A stack supplies its model and default tools; explicitly requested MCP tools
-              must be enabled on the stack, while file_search can name any of the caller's
-              authorized adapted datasets.
+          model: Hosted model identifier, or `stack/<slug>` to call one of your inference stacks
+              (`stack:<slug>` is still accepted). A stack supplies its model and default
+              tools; explicitly requested MCP tools must be enabled on the stack, while
+              file_search can name any of the caller's authorized adapted datasets.
 
           input: Text input, or an ordered array of messages and items replayed from earlier
               responses. May be omitted when previous_response_id supplies stored conversation
@@ -674,10 +678,11 @@ class AsyncResponsesResource(AsyncAPIResource):
               with server_url are called by Adaption with caller-owned authorization;
               file_search runs over authorized adapted datasets; web_search searches the
               public web; code_execution runs in an owner-scoped, network-blocked sandbox.
-              With `model: stack:<id>`, omitted tools means the stack's configured tools (none
-              when tool_choice is "none"), and an empty array means no tools; requested hosted
-              MCP labels must be enabled on the stack, and file_search uses the stack dataset
-              scope when dataset_ids is omitted. connector_id MCP tools are not supported.
+              With `model: stack/<slug>`, omitted tools means the stack's configured tools
+              (none when tool_choice is "none"), and an empty array means no tools; requested
+              hosted MCP labels must be enabled on the stack, and file_search uses the stack
+              dataset scope when dataset_ids is omitted. connector_id MCP tools are not
+              supported.
 
           max_tool_calls: Maximum number of first-party and MCP tool calls to run for this response. Once
               reached, the model is asked to answer without calling more tools.
@@ -742,10 +747,10 @@ class AsyncResponsesResource(AsyncAPIResource):
         Creates a Responses API response through the inference gateway.
 
         Args:
-          model: Hosted model identifier, or `stack:<slug>` to call one of your inference stacks.
-              A stack supplies its model and default tools; explicitly requested MCP tools
-              must be enabled on the stack, while file_search can name any of the caller's
-              authorized adapted datasets.
+          model: Hosted model identifier, or `stack/<slug>` to call one of your inference stacks
+              (`stack:<slug>` is still accepted). A stack supplies its model and default
+              tools; explicitly requested MCP tools must be enabled on the stack, while
+              file_search can name any of the caller's authorized adapted datasets.
 
           input: Text input, or an ordered array of messages and items replayed from earlier
               responses. May be omitted when previous_response_id supplies stored conversation
@@ -771,10 +776,11 @@ class AsyncResponsesResource(AsyncAPIResource):
               with server_url are called by Adaption with caller-owned authorization;
               file_search runs over authorized adapted datasets; web_search searches the
               public web; code_execution runs in an owner-scoped, network-blocked sandbox.
-              With `model: stack:<id>`, omitted tools means the stack's configured tools (none
-              when tool_choice is "none"), and an empty array means no tools; requested hosted
-              MCP labels must be enabled on the stack, and file_search uses the stack dataset
-              scope when dataset_ids is omitted. connector_id MCP tools are not supported.
+              With `model: stack/<slug>`, omitted tools means the stack's configured tools
+              (none when tool_choice is "none"), and an empty array means no tools; requested
+              hosted MCP labels must be enabled on the stack, and file_search uses the stack
+              dataset scope when dataset_ids is omitted. connector_id MCP tools are not
+              supported.
 
           max_tool_calls: Maximum number of first-party and MCP tool calls to run for this response. Once
               reached, the model is asked to answer without calling more tools.

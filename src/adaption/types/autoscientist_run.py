@@ -6,7 +6,7 @@ from typing_extensions import Literal
 
 from .._models import BaseModel
 
-__all__ = ["AutoscientistRun", "BestHyperparams", "ColumnMapping"]
+__all__ = ["AutoscientistRun", "BestHyperparams", "ColumnMapping", "WarmStart"]
 
 
 class BestHyperparams(BaseModel):
@@ -136,6 +136,26 @@ class ColumnMapping(BaseModel):
     """Source column holding the rejected response. Pair it with `chosen`."""
 
 
+class WarmStart(BaseModel):
+    """The custom checkpoint this run trains from, with the commit it was pinned to.
+
+    Null when the run trains from the stock `model` weights.
+    """
+
+    hf_repo: str
+    """Normalized Hugging Face repo, `owner/repo`."""
+
+    revision: str
+    """Commit SHA the run trains from, resolved when it was created."""
+
+    kind: Literal["full", "lora_adapter"]
+    """
+    `full` for a full-weights checkpoint; `lora_adapter` for a LoRA adapter, whose
+    `lora_r`, `lora_alpha`, `lora_dropout` and `lora_trainable_modules` are fixed
+    for every iteration.
+    """
+
+
 class AutoscientistRun(BaseModel):
     id: str
     """AutoScientist run id."""
@@ -186,6 +206,12 @@ class AutoscientistRun(BaseModel):
     """Column mapping the run trained with, echoing what was sent on create.
 
     Null when the mapping was left to the platform to infer.
+    """
+
+    warm_start: Optional[WarmStart] = None
+    """The custom checkpoint this run trains from, with the commit it was pinned to.
+
+    Null when the run trains from the stock `model` weights.
     """
 
     download_available: bool

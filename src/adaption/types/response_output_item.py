@@ -13,15 +13,18 @@ class ResponseOutputItem(BaseModel):
     type: str
     """
     Item type, such as `message`, `reasoning`, `function_call`, `mcp_call`,
-    `file_search_call` or `web_search_call`. Fields beyond the ones listed depend on
-    the type.
+    `file_search_call`, `web_search_call` or `code_execution_call`. Fields beyond
+    the ones listed depend on the type.
     """
 
     id: Optional[str] = None
     """Identifier of the output item."""
 
     status: Optional[str] = None
-    """Status of the item, such as `completed` or `in_progress`."""
+    """Status of the item, such as `completed` or `in_progress`.
+
+    A `code_execution_call` is `completed`, `failed` or `timed_out`.
+    """
 
     role: Optional[Literal["assistant"]] = None
     """Author of a `message` item."""
@@ -86,4 +89,46 @@ class ResponseOutputItem(BaseModel):
     `web_search_call` item (`citation_id`, `title`, `url`, and when available
     `summary`, `highlights`, `published_date`, `author`). Send the item back
     unchanged to replay it without a new search.
+    """
+
+    session_id: Optional[str] = None
+    """Sandbox session of a `code_execution_call` item.
+
+    Send it as the `session_id` of a `code_execution` tool to keep its files.
+    """
+
+    execution_id: Optional[str] = None
+    """Identifier of the run, on a `code_execution_call` item."""
+
+    language: Optional[Literal["python", "javascript", "typescript", "bash"]] = None
+    """Language of the code, on a `code_execution_call` item."""
+
+    code: Optional[str] = None
+    """Code the model ran, on a `code_execution_call` item."""
+
+    exit_code: Optional[int] = None
+    """Exit code of the program, on a `code_execution_call` item.
+
+    Null when the program did not run.
+    """
+
+    stdout: Optional[str] = None
+    """Standard output, on a `code_execution_call` item."""
+
+    stderr: Optional[str] = None
+    """Standard error, on a `code_execution_call` item, or why the run failed."""
+
+    stdout_truncated: Optional[bool] = None
+    """Whether `stdout` was cut to the output limit."""
+
+    stderr_truncated: Optional[bool] = None
+    """Whether `stderr` was cut to the output limit."""
+
+    sandbox_reused: Optional[bool] = None
+    """Whether the run reused a sandbox from an earlier run in the session."""
+
+    timing: Optional[Dict[str, object]] = None
+    """
+    Run timing in milliseconds, on a `code_execution_call` item: `sandbox_ms`,
+    `execution_ms` and `total_ms`.
     """

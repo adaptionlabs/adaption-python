@@ -13,6 +13,13 @@ class DatasetExtendTrajectoriesResponse(BaseModel):
     run_id: Optional[str] = None
     """Unique identifier for this pipeline run. Null for estimate-only requests."""
 
+    dataset_id: Optional[str] = None
+    """The dataset the run writes to.
+
+    Poll GET /datasets/{dataset_id}/status and download from GET
+    /datasets/{dataset_id}/download with this id. Null for estimate-only requests.
+    """
+
     estimated_minutes: float = FieldInfo(alias="estimatedMinutes")
     """Estimated processing time in minutes"""
 
@@ -32,12 +39,4 @@ class DatasetExtendTrajectoriesResponse(BaseModel):
     """10 credits per 100 output rows when multimodalPricingApplied is true.
 
     Omitted for text-only pricing.
-    """
-
-    dataset_id: Optional[str] = None
-    """The new dataset holding the extended trajectories.
-
-    Poll GET /datasets/{dataset_id}/status and download from GET
-    /datasets/{dataset_id}/download with this id, not the source dataset's. Null for
-    estimate-only requests.
     """

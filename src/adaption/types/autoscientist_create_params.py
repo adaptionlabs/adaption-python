@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Union
 from typing_extensions import Literal, Required, TypedDict
 
-__all__ = ["AutoscientistCreateParams", "ColumnMapping", "Hyperparams"]
+__all__ = ["AutoscientistCreateParams", "WarmStart", "ColumnMapping", "Hyperparams"]
 
 
 class AutoscientistCreateParams(TypedDict, total=False):
@@ -20,6 +20,21 @@ class AutoscientistCreateParams(TypedDict, total=False):
 
     By default, AutoScientist selects a suitable model. The resolved model is
     returned in the response `model` field.
+    """
+
+    warm_start: WarmStart
+    """Train from your own checkpoint instead of the stock weights of `model`.
+
+    `model` is required with it and must be the base the checkpoint was derived
+    from: the checkpoint is checked against that base's architecture (layer count,
+    hidden size, attention heads, vocabulary, …) before anything is launched, and a
+    mismatch is rejected with 400 — a Qwen3-4B checkpoint cannot train on
+    Qwen/Qwen3.5-4B. Evaluation compares each trained iteration against your
+    checkpoint itself, not the stock `model`, so the win rate measures what training
+    added. Before the first iteration trains, the checkpoint is prepared for serving
+    so it can be evaluated; a checkpoint that cannot be served fails the run before
+    any training is billed. For a LoRA adapter, training continues as LoRA with the
+    adapter's own shape; hyperparams that contradict it are rejected.
     """
 
     training_method: Literal["instruction", "alignment"]
@@ -99,6 +114,31 @@ class AutoscientistCreateParams(TypedDict, total=False):
 
     Defaults to 0.7 for small models and 0.8 for larger models. The resolved value
     is returned in the response `target_win_rate` field.
+    """
+
+
+class WarmStart(TypedDict, total=False):
+    """Train from your own checkpoint instead of the stock weights of `model`.
+
+    `model` is required with it and must be the base the checkpoint was derived from: the checkpoint is checked against that base's architecture (layer count, hidden size, attention heads, vocabulary, …) before anything is launched, and a mismatch is rejected with 400 — a Qwen3-4B checkpoint cannot train on Qwen/Qwen3.5-4B. Evaluation compares each trained iteration against your checkpoint itself, not the stock `model`, so the win rate measures what training added. Before the first iteration trains, the checkpoint is prepared for serving so it can be evaluated; a checkpoint that cannot be served fails the run before any training is billed. For a LoRA adapter, training continues as LoRA with the adapter's own shape; hyperparams that contradict it are rejected.
+    """
+
+    hf_repo: Required[str]
+    """
+    Hugging Face model repo holding the checkpoint to train from, as `owner/repo` or
+    `https://huggingface.co/owner/repo` (a `/tree/<revision>` URL also pins the
+    revision). Either full weights in `.safetensors` or a LoRA adapter
+    (`adapter_config.json` + `adapter_model.safetensors`) trained on `model`.
+    Private and gated repos are read with the Hugging Face token saved in Settings →
+    API keys.
+    """
+
+    revision: str
+    """Branch, tag or commit to train from.
+
+    Defaults to `main`. Resolved to a commit SHA when the run is created, so every
+    iteration trains the same weights; the SHA is returned in the response
+    `warm_start.revision`.
     """
 
 

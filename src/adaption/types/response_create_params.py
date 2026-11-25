@@ -39,11 +39,11 @@ class ResponseCreateParamsBase(TypedDict, total=False):
     traceparent: str
 
     model: Required[str]
-    """Hosted model identifier, or `stack:<slug>` to call one of your inference stacks.
-
-    A stack supplies its model and default tools; explicitly requested MCP tools
-    must be enabled on the stack, while file_search can name any of the caller's
-    authorized adapted datasets.
+    """
+    Hosted model identifier, or `stack/<slug>` to call one of your inference stacks
+    (`stack:<slug>` is still accepted). A stack supplies its model and default
+    tools; explicitly requested MCP tools must be enabled on the stack, while
+    file_search can name any of the caller's authorized adapted datasets.
     """
 
     input: Union[str, Iterable[InputUnionMember1]]
@@ -82,7 +82,7 @@ class ResponseCreateParamsBase(TypedDict, total=False):
     Catalog MCP entries are hosted by Adaption; MCP entries with server_url are
     called by Adaption with caller-owned authorization; file_search runs over
     authorized adapted datasets; web_search searches the public web; code_execution
-    runs in an owner-scoped, network-blocked sandbox. With `model: stack:<id>`,
+    runs in an owner-scoped, network-blocked sandbox. With `model: stack/<slug>`,
     omitted tools means the stack's configured tools (none when tool_choice is
     "none"), and an empty array means no tools; requested hosted MCP labels must be
     enabled on the stack, and file_search uses the stack dataset scope when
@@ -218,7 +218,7 @@ class ToolFileSearchToolDto(TypedDict, total=False):
     dataset_ids: SequenceNotStr[str]
     """Adapted dataset identifiers to search.
 
-    Omit with `model: stack:<id>` to use the datasets configured on that stack.
+    Omit with `model: stack/<slug>` to use the datasets configured on that stack.
     """
 
     search_mode: Literal["vector", "lexical", "hybrid"]

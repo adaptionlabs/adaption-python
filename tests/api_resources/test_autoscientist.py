@@ -44,6 +44,10 @@ class TestAutoscientist:
         autoscientist = client.autoscientist.create(
             dataset_id="dataset_id",
             model="model",
+            warm_start={
+                "hf_repo": "acme/qwen3.5-4b-legal",
+                "revision": "revision",
+            },
             training_method="instruction",
             data_format="chat",
             column_mapping={
@@ -380,6 +384,10 @@ class TestAsyncAutoscientist:
         autoscientist = await async_client.autoscientist.create(
             dataset_id="dataset_id",
             model="model",
+            warm_start={
+                "hf_repo": "acme/qwen3.5-4b-legal",
+                "revision": "revision",
+            },
             training_method="instruction",
             data_format="chat",
             column_mapping={
